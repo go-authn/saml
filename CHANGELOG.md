@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `SP.RequireGCM` refuses an encrypted assertion whose content cipher is
+  AES-CBC, even when a signature covers it: CBC has no integrity, so a
+  signature checked after decryption does not stop a padding oracle on the way
+  to it (Jager and Somorovsky, CCS 2011; XML Encryption 1.1, 5.2). Off by
+  default, so nothing changes for an IdP that still sends CBC; set it once the
+  federation has moved to AES-GCM. `TestRequireGCM` covers CBC and GCM, signed
+  and unsigned, with and without the option.
+
 ## v0.8.0
 
 - `Description` gains optional `Organization` (saml-metadata-2.0-os 2.3.2.1),

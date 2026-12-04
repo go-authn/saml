@@ -84,6 +84,9 @@ func (sp *SP) decrypt(ea *etree.Element, authenticated bool) (*etree.Element, er
 	if !ok {
 		return nil, fmt.Errorf("content encryption %q is not accepted", em.SelectAttrValue("Algorithm", ""))
 	}
+	if !alg.gcm && sp.RequireGCM {
+		return nil, errors.New("an AES-CBC assertion is refused: this SP requires AES-GCM")
+	}
 	if !alg.gcm && !authenticated {
 		return nil, errors.New("an AES-CBC assertion in an unsigned response is refused before decryption")
 	}
