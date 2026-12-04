@@ -45,9 +45,11 @@ type SP struct {
 	Cert *x509.Certificate
 
 	// RequireGCM refuses an encrypted assertion whose content cipher is
-	// AES-CBC, signed or not. CBC has no integrity, so a signature checked
-	// after decryption does not stop a padding oracle on the way to it
-	// (Jager and Somorovsky, CCS 2011; XML Encryption 1.1, 5.2). Set it
+	// AES-CBC, signed or not. CBC has no integrity, so a padding oracle
+	// (Jager and Somorovsky, CCS 2011; XML Encryption 1.1, 5.2) stays open to
+	// whoever can get a ciphertext signed into a response, such as a
+	// malicious IdP of the federation, which the signature check does not
+	// exclude. Set it
 	// once every IdP of the federation has moved to AES-GCM; it is off by
 	// default because a Shibboleth IdP installed before GCM sends CBC.
 	RequireGCM bool

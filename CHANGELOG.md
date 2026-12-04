@@ -3,9 +3,11 @@
 ## Unreleased
 
 - `SP.RequireGCM` refuses an encrypted assertion whose content cipher is
-  AES-CBC, even when a signature covers it: CBC has no integrity, so a
-  signature checked after decryption does not stop a padding oracle on the way
-  to it (Jager and Somorovsky, CCS 2011; XML Encryption 1.1, 5.2). Off by
+  AES-CBC, even when a signature covers it: CBC has no integrity, so a padding
+  oracle stays open to whoever can get a ciphertext signed into a response,
+  such as a malicious IdP of the federation (Jager and Somorovsky, CCS 2011;
+  XML Encryption 1.1, 5.2). The response signature is checked first, so an
+  outsider cannot reach it. Off by
   default, so nothing changes for an IdP that still sends CBC; set it once the
   federation has moved to AES-GCM. `TestRequireGCM` covers CBC and GCM, signed
   and unsigned, with and without the option.
