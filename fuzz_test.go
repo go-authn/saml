@@ -43,6 +43,7 @@ type fzWorld struct {
 	md     *Metadata
 	sp     *samltest.Party
 	fed    *samltest.Party
+	idp    *samltest.Party // the IdP's signing party
 	at     time.Time
 	clear  []byte // a Response around an assertion signed in the clear
 	sealed []byte // a signed Response around an encrypted (GCM) assertion
@@ -59,7 +60,8 @@ func newFzWorld(tb testing.TB) *fzWorld {
 		return p
 	}
 	w := &fzWorld{sp: party("sp"), fed: party("federation"), at: time.Now()}
-	idp := &samltest.IdP{EntityID: fzIdP, Scope: fzScope, SSO: "https://" + fzScope + "/SSO", Signer: party("idp")}
+	w.idp = party("idp")
+	idp := &samltest.IdP{EntityID: fzIdP, Scope: fzScope, SSO: "https://" + fzScope + "/SSO", Signer: w.idp}
 	var err error
 	if w.mdXML, err = (&samltest.Federation{Signer: w.fed, IdPs: []*samltest.IdP{idp}}).Metadata(24 * time.Hour); err != nil {
 		tb.Fatal(err)

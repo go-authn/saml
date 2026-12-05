@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.10.0
 
 - **Breaking: AES-GCM only by default (MINOR, below v1).** An encrypted
   assertion whose content cipher is AES-CBC is now refused, signed or not. CBC
@@ -16,6 +16,23 @@
   CBC and GCM, signed and unsigned, with every combination of the two options.
 - The decrypt, parse and accept paths already have fuzz targets with committed
   corpora (`FuzzDecrypt`, `FuzzAccept`, `FuzzLimits`, `FuzzParseMetadata`).
+
+## v0.9.1
+
+- `SP.RequireGCM` refuses an encrypted assertion whose content cipher is
+  AES-CBC even when a signature covers it. The Response signature is verified
+  before CBC is decrypted, so the risk is not a signature checked after
+  decryption but an IdP of the federation that signs CBC around a key wrapped
+  for this SP (padding oracle; Jager and Somorovsky, CCS 2011; XML Encryption
+  1.1, 5.2). Off by default in this release. `TestRequireGCM` covers CBC and
+  GCM, signed and unsigned, with and without the option.
+- CI reads its pinned tools from a `tools/` side module instead of
+  `go run`/`go install pkg@version`; the Renovate preset the organisation
+  already inherits is removed.
+
+## v0.9.0
+
+- A REFEDS security contact without a given name is refused.
 
 ## v0.8.0
 
