@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.10.0
 
 - **Breaking: AES-GCM only by default (MINOR, below v1).** An encrypted
   assertion whose content cipher is AES-CBC is now refused, signed or not. CBC
@@ -26,10 +26,13 @@
   for this SP (padding oracle; Jager and Somorovsky, CCS 2011; XML Encryption
   1.1, 5.2). Off by default in this release. `TestRequireGCM` covers CBC and
   GCM, signed and unsigned, with and without the option.
-- A REFEDS security contact without a given name is refused.
 - CI reads its pinned tools from a `tools/` side module instead of
   `go run`/`go install pkg@version`; the Renovate preset the organisation
   already inherits is removed.
+
+## v0.9.0
+
+- A REFEDS security contact without a given name is refused.
 
 ## v0.8.0
 
