@@ -20,8 +20,9 @@ import (
 )
 
 // The content encryption algorithms (XML Encryption 1.1, 5.2). A Shibboleth
-// IdP uses AES-128-GCM on a fresh install and AES-CBC on an older one, so
-// both are read. Triple DES is not.
+// IdP uses AES-128-GCM on a fresh install and AES-CBC on an older one. Both
+// are known here, but CBC is read only when SP.AllowCBC opts in (see decrypt):
+// the default is GCM only. Triple DES is not read.
 var contentAlgorithms = map[string]struct {
 	key int
 	gcm bool
