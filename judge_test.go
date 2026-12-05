@@ -138,6 +138,7 @@ func (w *world) newSP() *SP {
 	return &SP{
 		EntityID:   spEntity,
 		ACS:        acsURL,
+		AllowCBC:   true, // xmlsec1 encrypts with AES-CBC
 		Key:        w.sp.key,
 		Cert:       w.sp.cert,
 		Federation: w.fed,

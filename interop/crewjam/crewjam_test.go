@@ -98,6 +98,7 @@ func newWorld(t *testing.T, method string) *world {
 	w.sp = &saml.SP{
 		EntityID: "https://sp.example.org/sp",
 		ACS:      "https://sp.example.org/acs",
+		AllowCBC: true, // crewjam encrypts with AES-CBC
 		Key:      spKey,
 		Cert:     spCert,
 	}

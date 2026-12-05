@@ -58,7 +58,8 @@ var _ = []any{sha1.New, sha256.New, sha512.New}
 
 // decrypt opens an EncryptedAssertion and returns the Assertion inside.
 //
-// â CBC ciphertext is only decrypted when a verified signature covered it.
+// â CBC ciphertext is refused unless SP.AllowCBC is set, and then only
+// decrypted when a verified signature covered it.
 // Unauthenticated CBC is a padding oracle: "XML Encryption is broken"
 // (Jager and Somorovsky, 2011) recovers a plaintext by sending a server
 // variations of the ciphertext and watching which ones it rejects, and an SP
@@ -84,8 +85,8 @@ func (sp *SP) decrypt(ea *etree.Element, authenticated bool) (*etree.Element, er
 	if !ok {
 		return nil, fmt.Errorf("content encryption %q is not accepted", em.SelectAttrValue("Algorithm", ""))
 	}
-	if !alg.gcm && sp.RequireGCM {
-		return nil, errors.New("an AES-CBC assertion is refused: this SP requires AES-GCM")
+	if !alg.gcm && (sp.RequireGCM || !sp.AllowCBC) {
+		return nil, errors.New("an AES-CBC assertion is refused: this SP reads AES-GCM only (SP.AllowCBC opts in to CBC)")
 	}
 	if !alg.gcm && !authenticated {
 		return nil, errors.New("an AES-CBC assertion in an unsigned response is refused before decryption")

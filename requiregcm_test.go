@@ -27,21 +27,25 @@ func TestRequireGCM(t *testing.T) {
 
 	cases := []struct {
 		name          string
+		allow         bool
 		require       bool
 		ea            *etree.Element
 		authenticated bool
 		refused       string
 	}{
-		{"CBC, signed, default", false, mustEA(t, cbc), true, ""},
-		{"CBC, unsigned, default", false, mustEA(t, cbc), false, "unsigned response"},
-		{"CBC, signed, RequireGCM", true, mustEA(t, cbc), true, "requires AES-GCM"},
-		{"CBC, unsigned, RequireGCM", true, mustEA(t, cbc), false, "requires AES-GCM"},
-		{"GCM, signed, RequireGCM", true, gcm.Copy(), true, ""},
-		{"GCM, unsigned, RequireGCM", true, gcm.Copy(), false, ""},
+		{"CBC, signed, default", false, false, mustEA(t, cbc), true, "reads AES-GCM only"},
+		{"CBC, unsigned, default", false, false, mustEA(t, cbc), false, "reads AES-GCM only"},
+		{"CBC, signed, AllowCBC", true, false, mustEA(t, cbc), true, ""},
+		{"CBC, unsigned, AllowCBC", true, false, mustEA(t, cbc), false, "unsigned response"},
+		{"CBC, signed, AllowCBC and RequireGCM", true, true, mustEA(t, cbc), true, "reads AES-GCM only"},
+		{"GCM, signed, default", false, false, gcm.Copy(), true, ""},
+		{"GCM, unsigned, default", false, false, gcm.Copy(), false, ""},
+		{"GCM, signed, AllowCBC", true, false, gcm.Copy(), true, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			sp := w.newSP()
+			sp.AllowCBC = c.allow
 			sp.RequireGCM = c.require
 			_, err := sp.decrypt(c.ea, c.authenticated)
 			switch {

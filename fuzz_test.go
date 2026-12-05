@@ -88,7 +88,8 @@ func newFzWorld(tb testing.TB) *fzWorld {
 // newSP is a fresh SP, so that the replay cache does not make the same input
 // refused the second time.
 func (w *fzWorld) newSP() *SP {
-	return &SP{EntityID: fzSP, ACS: fzACS, Key: w.sp.Key, Cert: w.sp.Cert, Federation: w.md,
+	// AllowCBC: the fuzz target feeds CBC and asserts it is never opened unauthenticated.
+	return &SP{EntityID: fzSP, ACS: fzACS, Key: w.sp.Key, Cert: w.sp.Cert, Federation: w.md, AllowCBC: true,
 		Now: func() time.Time { return w.at.Add(time.Second) }}
 }
 

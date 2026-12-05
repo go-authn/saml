@@ -44,14 +44,19 @@ type SP struct {
 	Key  *rsa.PrivateKey
 	Cert *x509.Certificate
 
-	// RequireGCM refuses an encrypted assertion whose content cipher is
-	// AES-CBC, signed or not. CBC has no integrity, so a padding oracle
-	// (Jager and Somorovsky, CCS 2011; XML Encryption 1.1, 5.2) stays open to
-	// whoever can get a ciphertext signed into a response, such as a
-	// malicious IdP of the federation, which the signature check does not
-	// exclude. Set it
-	// once every IdP of the federation has moved to AES-GCM; it is off by
-	// default because a Shibboleth IdP installed before GCM sends CBC.
+	// AllowCBC lets the SP read an encrypted assertion whose content cipher
+	// is AES-CBC, and only when a verified signature covers it. The default
+	// is GCM only. CBC has no integrity, so a padding oracle (Jager and
+	// Somorovsky, CCS 2011; XML Encryption 1.1, 5.2) stays open to whoever
+	// can get a ciphertext signed into a response, such as a malicious IdP of
+	// the federation, which the signature check does not exclude. The name
+	// says what it costs: set it only while an IdP installed before GCM
+	// (an older Shibboleth) still sends CBC, and drop it once it has moved.
+	AllowCBC bool
+
+	// RequireGCM refuses AES-CBC even when AllowCBC is set.
+	//
+	// Deprecated: GCM only is the default now; use AllowCBC's absence.
 	RequireGCM bool
 
 	// Federation is where IdPs are looked up.

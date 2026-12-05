@@ -2,15 +2,20 @@
 
 ## Unreleased
 
-- `SP.RequireGCM` refuses an encrypted assertion whose content cipher is
-  AES-CBC, even when a signature covers it: CBC has no integrity, so a padding
-  oracle stays open to whoever can get a ciphertext signed into a response,
-  such as a malicious IdP of the federation (Jager and Somorovsky, CCS 2011;
-  XML Encryption 1.1, 5.2). The response signature is checked first, so an
-  outsider cannot reach it. Off by
-  default, so nothing changes for an IdP that still sends CBC; set it once the
-  federation has moved to AES-GCM. `TestRequireGCM` covers CBC and GCM, signed
-  and unsigned, with and without the option.
+- **Breaking: AES-GCM only by default (MINOR, below v1).** An encrypted
+  assertion whose content cipher is AES-CBC is now refused, signed or not. CBC
+  has no integrity, so a padding oracle stays open to whoever can get a
+  ciphertext signed into a response, such as a malicious IdP of the federation
+  (Jager and Somorovsky, CCS 2011; XML Encryption 1.1, 5.2). Until now CBC was
+  read when a signature covered it (v0.9.1's `SP.RequireGCM` refused it on
+  request). **Migration:** if an IdP installed before GCM (an older Shibboleth)
+  still sends CBC, set `SP.AllowCBC = true`, which restores the previous
+  behaviour (CBC is read only under a verified signature) and costs the oracle
+  above; drop it once that IdP has moved. `SP.RequireGCM` is deprecated: it
+  now only adds a refusal when `AllowCBC` is also set. `TestRequireGCM` covers
+  CBC and GCM, signed and unsigned, with every combination of the two options.
+- The decrypt, parse and accept paths already have fuzz targets with committed
+  corpora (`FuzzDecrypt`, `FuzzAccept`, `FuzzLimits`, `FuzzParseMetadata`).
 
 ## v0.8.0
 
