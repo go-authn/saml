@@ -38,7 +38,7 @@ faces the federation. The other half is an OpenID Connect provider.
 |---|---|
 | **Metadata** | One signed document listing every IdP: 343 in RENATER's `fer/idps.xml`, 2.2 MB. eduGAIN's is 56 MB. Valid for nine days, re-read every 45 minutes. |
 | **Signatures** | `rsa-sha256` over exclusive canonicalisation. A Shibboleth IdP signs the **Response** by default, not the assertion; both are accepted, one of them has to be there. |
-| **Encryption** | On by default in a Shibboleth IdP. **AES-128-GCM** on a fresh install, **AES-CBC** on an older one, key transport **RSA-OAEP**. All of these are read. |
+| **Encryption** | On by default in a Shibboleth IdP. **AES-128-GCM** on a fresh install, **AES-CBC** on an older one, key transport **RSA-OAEP**. GCM is read; CBC only when `SP.AllowCBC` is set (v0.10.0, see below). |
 | **Identifiers** | RENATER recommends `subject-id`, then `pairwise-id`, then `eduPersonPrincipalName`. `eduPersonTargetedID` is deprecated. **Mail is not an identifier.** |
 
 ## What it refuses
@@ -54,8 +54,8 @@ faces the federation. The other half is an OpenID Connect provider.
 | anything but **what the signature covered** | only the element rebuilt from the digested bytes is read afterwards, never the document as it arrived |
 | a **`schacHomeOrganization` that is not one of the IdP's `shibmd:Scope` values** (exact, case-sensitive; v0.6.0) | dropped, as the SWITCH and SAFIRE attribute pages ask of a relying party: an IdP of one institution could state another's, and a service that filters on it (the gateway's `accept`) would admit it as that institution. **Upgrade:** an IdP whose metadata publishes no Scope for its domain no longer has its `schacHomeOrganization` read; ask its federation to publish it |
 | a **scoped identifier outside the IdP's scopes** | without this any of hundreds of IdPs could say it is `alice@another-university.example`, and everything keyed on eppn would believe it |
-| **CBC ciphertext nobody signed** | it is not even decrypted: unauthenticated CBC is a padding oracle ("XML Encryption is broken", 2011). RSA PKCS#1 v1.5 key transport is not accepted at all |
-| **CBC ciphertext when `SP.RequireGCM` is set** | refused even if signed: a signed response keeps outsiders away, but not an IdP of the federation that signs CBC around a key wrapped for you, which is a padding oracle. Off by default (an older Shibboleth IdP sends CBC); turn it on once every IdP of your federation sends AES-GCM |
+| **CBC ciphertext, by default** | refused, signed or not: a signed response keeps outsiders away, but not an IdP of the federation that signs CBC around a key wrapped for you, which is a padding oracle ("XML Encryption is broken", 2011). **Upgrade (v0.10.0):** an older Shibboleth IdP that still sends CBC needs `SP.AllowCBC = true`; drop it once that IdP sends AES-GCM. RSA PKCS#1 v1.5 key transport is not accepted at all |
+| **CBC ciphertext nobody signed, with `SP.AllowCBC` set** | it is not even decrypted: unauthenticated CBC is a padding oracle |
 | another audience, ACS, request, an **unsolicited** response | saml-profiles 4.1.4.3 |
 | an assertion **already used** | a bearer assertion is whoever holds it; the replay cache keeps its ID until it expires |
 | a **condition** it does not understand | saml-core 2.5.1: that makes the assertion Indeterminate, not valid |
@@ -84,7 +84,7 @@ enforced the dates would refuse a working IdP; this one does not look at them.
   through the HTTP-Redirect and HTTP-POST bindings, from metadata scoped and
   signed like a federation's (`interop/crewjam`, a module of its own): signed
   with RSA-SHA256 and encrypted AES-128-CBC with the Response signed, they are
-  accepted; its default RSA-SHA1 is refused by name; and the same CBC assertion
+  accepted when the SP sets `AllowCBC` and refused by default; its default RSA-SHA1 is refused by name; and the same CBC assertion
   with the Response signature removed is refused before decryption.
 - The refusals were **sabotage-checked**: removing the scope filter, the CBC
   gate, the audience check, the single-assertion rule, the SHA-1 refusal and

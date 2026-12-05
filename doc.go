@@ -37,9 +37,9 @@
 //     pairwise-id, eduPersonScopedAffiliation -- in a scope its IdP's metadata
 //     does not grant. Without this any of a federation's hundreds of IdPs
 //     could say it is alice@another-university.example.
-//   - ⛔ AES-CBC ciphertext that no verified signature covered: it is not even
-//     decrypted, because unauthenticated CBC is a padding oracle. RSA PKCS#1
-//     v1.5 key transport is not accepted at all.
+//   - ⛔ AES-CBC ciphertext, unless SP.AllowCBC is set; then only when a
+//     verified signature covered it, because unauthenticated CBC is a padding
+//     oracle. RSA PKCS#1 v1.5 key transport is not accepted at all.
 //   - ⛔ An authentication context other than the one requested, when one was
 //     requested: an IdP may ignore the request, and a caller that asked for a
 //     second factor must not be told it got one.
