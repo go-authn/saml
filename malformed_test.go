@@ -242,6 +242,46 @@ func TestMetadataShapes(t *testing.T) {
 			t.Errorf("%s: b.fr %v, skipped %q", name, there, md.Skipped)
 		}
 	}
+
+	// ⛔ The schema caps an entity ID at 1024 characters. One at the cap is
+	// kept, and the cap counts characters, not bytes (2047 bytes here); one
+	// past it is left out, named in a Skipped line that does not repeat it.
+	atCap := "a" + strings.Repeat("é", maxEntityID-1)
+	pastCap := strings.Repeat("x", maxEntityID+1)
+	md, err = ParseMetadata(sign(`validUntil="2026-10-01T00:00:00Z"><!--SIG-->`+idp(atCap, "")+idp(pastCap, "")+idp("b.fr", "")+`</md:EntitiesDescriptor>`), w.idp.cert, judgeNow)
+	if err != nil {
+		t.Fatalf("the whole federation refused for one long entity ID: %v", err)
+	}
+	if _, there := md.IdPs[atCap]; !there {
+		t.Error("an entity ID of exactly 1024 characters was left out")
+	}
+	if _, there := md.IdPs[pastCap]; there {
+		t.Error("an entity ID of 1025 characters was kept")
+	}
+	if _, there := md.IdPs["b.fr"]; !there {
+		t.Error("b.fr was left out with the long entity ID")
+	}
+	if len(md.Skipped) != 1 || !strings.Contains(md.Skipped[0], "1025 characters") || len(md.Skipped[0]) > 256 {
+		t.Errorf("skipped = %q", md.Skipped)
+	}
+}
+
+func TestClip(t *testing.T) {
+	for _, c := range []struct {
+		s    string
+		n    int
+		want string
+	}{
+		{"", 3, ""},
+		{"abc", 3, "abc"},
+		{"abcd", 3, "abc…"},
+		{"ééé", 2, "éé…"},
+		{"abc", 0, "…"},
+	} {
+		if got := clip(c.s, c.n); got != c.want {
+			t.Errorf("clip(%q, %d) = %q, want %q", c.s, c.n, got, c.want)
+		}
+	}
 }
 
 // â Documents shaped to make the parsing before the signature cost

@@ -60,6 +60,7 @@ faces the federation. The other half is an OpenID Connect provider.
 | an assertion **already used** | a bearer assertion is whoever holds it; the replay cache keeps its ID until it expires |
 | a **condition** it does not understand | saml-core 2.5.1: that makes the assertion Indeterminate, not valid |
 | MFA asked for, **password** returned | an IdP may ignore `RequestedAuthnContext`; a caller that asked for a second factor must not be told it got one |
+| an IdP whose **entity ID is longer than 1024 characters** (v0.10.2) | the metadata schema caps `entityIDType` there; that one IdP is left out and named in `Metadata.Skipped`, the others stay. An entity ID is a key every consumer indexes, so its length is a cost paid downstream |
 | a **regular-expression scope** | the Subject Identifier profile says implementations MAY reject them, and not one IdP in RENATER uses one |
 
 ## Keys in metadata are trusted because metadata names them

@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.10.2
+
+- An IdP whose entity ID is longer than 1024 characters, the `maxLength` of
+  the metadata schema's `entityIDType`, is left out of `Metadata.IdPs` and
+  named in `Metadata.Skipped` (its first 64 characters). The federation's
+  other IdPs stay. Until now any length was kept, and every consumer that
+  indexes IdPs by entity ID paid for it: a 200 025-byte one cost a first
+  lookup 1.32 s. The bound counts characters, as the schema does.
+
+## v0.10.1
+
+- A stale comment about CBC was corrected, the v0.9.1 entry was added to this
+  changelog, and CBC is now also tested through `SP.Accept` (#41).
+
 ## v0.10.0
 
 - **Breaking: AES-GCM only by default (MINOR, below v1).** An encrypted
