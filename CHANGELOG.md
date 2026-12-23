@@ -8,6 +8,8 @@
   other IdPs stay. Until now any length was kept, and every consumer that
   indexes IdPs by entity ID paid for it: a 200 025-byte one cost a first
   lookup 1.32 s. The bound counts characters, as the schema does.
+- The module now requires Go 1.27.5 (was 1.27.4), whose standard library
+  carries net/http fixes for the federation metadata fetch (#44).
 
 ## v0.10.1
 
