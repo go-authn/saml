@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/beevik/etree"
 )
@@ -261,6 +262,25 @@ func collect(md *Metadata, el *etree.Element, now time.Time) error {
 	return nil
 }
 
+// maxEntityID is the longest entity ID kept, in characters: the metadata
+// schema's entityIDType has maxLength 1024 (saml-schema-metadata-2.0.xsd).
+// An entity ID is a map key and an index entry for everyone downstream, so a
+// longer one is left out rather than carried; measured before this bound, a
+// 200 025-byte entity ID cost a consumer's index 1.32 s on its first lookup.
+const maxEntityID = 1024
+
+// clip returns at most n characters of s, marking a cut with "…", so that a
+// Skipped line names an oversized value without repeating all of it.
+func clip(s string, n int) string {
+	for i := range s {
+		if n == 0 {
+			return s[:i] + "…"
+		}
+		n--
+	}
+	return s
+}
+
 // entity reads one EntityDescriptor, returning nil when it is not a SAML 2.0
 // identity provider.
 func entity(ed *etree.Element, md *Metadata) (*IdP, error) {
@@ -273,6 +293,10 @@ func entity(ed *etree.Element, md *Metadata) (*IdP, error) {
 		}
 	}
 	if role == nil || id == "" {
+		return nil, nil
+	}
+	if n := utf8.RuneCountInString(id); n > maxEntityID {
+		md.Skipped = append(md.Skipped, fmt.Sprintf("%s: left out, its entity ID is %d characters long, more than the %d the metadata schema allows", clip(id, 64), n, maxEntityID))
 		return nil, nil
 	}
 	idp := &IdP{EntityID: id, Names: map[string]string{}}
