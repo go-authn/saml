@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `Metadata.Skipped` has one line for all of an entity's signing certificates
+  that do not parse, instead of one line each: the first reason (cut at 200
+  characters) and how many more. Each line repeated the entity ID, so a document
+  with many small bad certificates made `Skipped` 54 times its own size
+  (100 000 of them in 2 MB held 108 MB; now about 2 KB). The type is unchanged;
+  a consumer that counts lines now counts entities, not certificates. With one
+  bad certificate the line reads as before.
+
 ## v0.10.2
 
 - An IdP whose entity ID is longer than 1024 characters, the `maxLength` of
