@@ -123,7 +123,8 @@ type Metadata struct {
 
 	// Skipped says what was left out, and why: an entity whose signing
 	// certificates none parse, one described twice, a certificate that does
-	// not. ⛔ One member's mistake must not take the federation's other
+	// not. An entity's bad certificates share one line, which gives the first
+	// reason and counts the rest. ⛔ One member's mistake must not take the federation's other
 	// IdPs away -- it used to: a single certificate Go refuses (a negative
 	// serial, since Go 1.23) failed the whole document.
 	Skipped []string
@@ -269,6 +270,11 @@ func collect(md *Metadata, el *etree.Element, now time.Time) error {
 // 200 025-byte entity ID cost a consumer's index 1.32 s on its first lookup.
 const maxEntityID = 1024
 
+// maxReason is the longest reason a certificate's Skipped line gives, in
+// characters: crypto/x509 quotes some of what it refuses, such as a URI, and
+// that comes from the document.
+const maxReason = 200
+
 // clip returns at most n characters of s, marking a cut with "…", so that a
 // Skipped line names an oversized value without repeating all of it.
 func clip(s string, n int) string {
@@ -309,7 +315,16 @@ func entity(ed *etree.Element, md *Metadata) (*IdP, error) {
 	if idp.SSO == "" {
 		return nil, nil
 	}
-	badKey := false
+	// One Skipped line says what is wrong with an entity's certificates, however
+	// many are bad: the first reason, and how many more. A line each, repeating
+	// the entity ID, held 50 times the document's size.
+	bad, firstBad := 0, ""
+	refuse := func(what string, err error) {
+		if bad == 0 {
+			firstBad = clip(what+": "+err.Error(), maxReason)
+		}
+		bad++
+	}
 	for _, kd := range children(role, nsMetadata, "KeyDescriptor") {
 		// A key with no "use" is for both; one marked for encryption only is
 		// not a signing key, however it is formatted.
@@ -319,14 +334,12 @@ func entity(ed *etree.Element, md *Metadata) (*IdP, error) {
 		for _, c := range descendants(kd, nsDSig, "X509Certificate") {
 			der, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(c.Text()), ""))
 			if err != nil {
-				md.Skipped = append(md.Skipped, fmt.Sprintf("%s: a signing certificate is not base64: %v", id, err))
-				badKey = true
+				refuse("a signing certificate is not base64", err)
 				continue
 			}
 			cert, err := x509.ParseCertificate(der)
 			if err != nil {
-				md.Skipped = append(md.Skipped, fmt.Sprintf("%s: a signing certificate: %v", id, err))
-				badKey = true
+				refuse("a signing certificate", err)
 				continue
 			}
 			idp.Keys = append(idp.Keys, cert)
@@ -389,7 +402,13 @@ func entity(ed *etree.Element, md *Metadata) (*IdP, error) {
 			}
 		}
 	}
-	if badKey && len(idp.Keys) == 0 {
+	if bad > 1 {
+		firstBad += fmt.Sprintf(" (and %d more of its signing certificates left out)", bad-1)
+	}
+	if bad > 0 {
+		md.Skipped = append(md.Skipped, id+": "+firstBad)
+	}
+	if bad > 0 && len(idp.Keys) == 0 {
 		md.Skipped = append(md.Skipped, id+": left out, no signing certificate of it parses")
 		return nil, nil
 	}
