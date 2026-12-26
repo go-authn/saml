@@ -33,7 +33,8 @@ func TestBoundText(t *testing.T) {
 	if !errors.Is(err, cause) {
 		t.Error("the cause is no longer reachable")
 	}
-	raw := errors.New("name a\xff")
+	// A run of bytes that are not UTF-8 becomes one U+FFFD.
+	raw := errors.New("name a\xff\xfe")
 	err = boundText(raw)
 	if want := "name a\uFFFD"; err.Error() != want {
 		t.Errorf("error text is %q, want %q", err.Error(), want)
