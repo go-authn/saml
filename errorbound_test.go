@@ -112,9 +112,17 @@ func TestStatusErrorFieldsAreClipped(t *testing.T) {
 }
 
 func TestBoundText(t *testing.T) {
-	if boundText(nil) != nil {
-		t.Error("no error became one")
-	}
+	// Every accepted Response passes a nil error through here.
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Errorf("boundText(nil) panicked: %v", r)
+			}
+		}()
+		if err := boundText(nil); err != nil {
+			t.Errorf("no error became %v", err)
+		}
+	}()
 	short := errors.New("refused")
 	if boundText(short) != short {
 		t.Error("a short error was replaced")
