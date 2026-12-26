@@ -237,7 +237,7 @@ const maxResponse = 256 << 10
 //
 // Everything that is refused is one error to the caller; the error text is
 // for the server's log, not for the browser. It quotes what the sender wrote,
-// so it is valid UTF-8, cut at 400 characters plus "…".
+// so it is one line of valid UTF-8, cut at 400 characters plus "…".
 func (sp *SP) Accept(samlResponse string, p Pending) (_ *Assertion, err error) {
 	// One cut for every refusal below, rather than one at each place that
 	// quotes the document.

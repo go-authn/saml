@@ -42,3 +42,15 @@ func TestBoundText(t *testing.T) {
 		t.Error("the cause of an invalid text is no longer reachable")
 	}
 }
+
+// Every control and both separators are replaced, and the cause stays reachable.
+func TestBoundTextKeepsOneLine(t *testing.T) {
+	raw := errors.New("a\x00b\x1fc\x7fd\u0080e\u009ff\u2028g\u2029h i\u00a0j")
+	err := boundText(raw)
+	if want := "a\uFFFDb\uFFFDc\uFFFDd\uFFFDe\uFFFDf\uFFFDg\uFFFDh i\u00a0j"; err.Error() != want {
+		t.Errorf("error text is %q, want %q", err.Error(), want)
+	}
+	if !errors.Is(err, raw) {
+		t.Error("the cause is no longer reachable")
+	}
+}

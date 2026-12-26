@@ -146,3 +146,30 @@ func TestStatusErrorTextIsOneLine(t *testing.T) {
 		t.Errorf("error text is %q, want %q", err, want)
 	}
 }
+
+// A library may repeat a value of the document as it is. The error text stays
+// on one line all the same.
+func TestAcceptErrorTextIsOneLine(t *testing.T) {
+	const rsaSHA256 = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"
+	for _, c := range []struct{ name, doc, want string }{
+		{"signature library", envelope("", signatureWith("a&#10;b&#13;c&#9;d", rsaSHA256, dSHA256)), "does not verify"},
+		{"next line in a name", "<a\u0085b/>", "does not parse"},
+		{"line separator in a name", "<a\u2028b/>", "does not parse"},
+		{"paragraph separator in a name", "<a\u2029b/>", "does not parse"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sp, p := boundSP()
+			err := post(t, sp, p, c.doc)
+			if err == nil {
+				t.Fatalf("ACCEPTED; want a refusal about %q", c.want)
+			}
+			s := err.Error()
+			if strings.ContainsAny(s, "\n\r\t\u0085\u2028\u2029") || !strings.Contains(s, "a\uFFFDb") {
+				t.Errorf("error text is not on one line: %q", s)
+			}
+			if !strings.Contains(s, c.want) {
+				t.Errorf("refused for another reason: %q (want %q)", s, c.want)
+			}
+		})
+	}
+}

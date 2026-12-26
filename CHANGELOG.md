@@ -3,8 +3,9 @@
 ## Unreleased
 
 - The length of `SP.Accept`'s error text is bounded, whatever the Response holds:
-  400 characters plus "…", in valid UTF-8, library errors that quote the
-  document and `StatusError` included. `errors.Is` and `errors.As` still reach
+  400 characters plus "…", on one line of valid UTF-8, library errors that quote
+  the document and `StatusError` included: control characters and line
+  separators are replaced with U+FFFD. `errors.Is` and `errors.As` still reach
   the underlying error. `StatusError`'s `Code`, `Sub` and `Message` are each cut at
   200 characters plus "…" when the error is built, and `Error` now quotes them,
   so the error stays on one line. Those fields come from the Response envelope
