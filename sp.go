@@ -200,6 +200,9 @@ func newID() (string, error) {
 // or would have had to interact when IsPassive forbade it. It is not an
 // attack and is worth telling apart from one -- NoPassive is how OIDC's
 // prompt=none learns to answer login_required.
+//
+// Its fields come from the Response envelope, so they are not authenticated
+// when the Response is unsigned. Each is cut at 200 characters plus "…".
 type StatusError struct {
 	Code, Sub, Message string
 }
@@ -229,8 +232,12 @@ const maxResponse = 256 << 10
 // answer to p, and returns the assertion in it.
 //
 // Everything that is refused is one error to the caller; the error text is
-// for the server's log, not for the browser.
-func (sp *SP) Accept(samlResponse string, p Pending) (*Assertion, error) {
+// for the server's log, not for the browser. It quotes what the sender wrote,
+// so it is cut at 400 characters plus "…".
+func (sp *SP) Accept(samlResponse string, p Pending) (_ *Assertion, err error) {
+	// One cut for every refusal below, rather than one at each place that
+	// quotes the document.
+	defer func() { err = boundText(err) }()
 	sp.init()
 	// ⛔ A response answers a request. With no request ID, every check that
 	// ties it to one (InResponseTo, the bearer confirmation) compares two
@@ -357,12 +364,12 @@ func status(resp *etree.Element) error {
 		return err
 	}
 	if v := code.SelectAttrValue("Value", ""); v != statusSuccess {
-		e := &StatusError{Code: v}
+		e := &StatusError{Code: clip(v, maxReason)}
 		if sub, _ := optional(code, nsProtocol, "StatusCode"); sub != nil {
-			e.Sub = sub.SelectAttrValue("Value", "")
+			e.Sub = clip(sub.SelectAttrValue("Value", ""), maxReason)
 		}
 		if m, _ := optional(st, nsProtocol, "StatusMessage"); m != nil {
-			e.Message = text(m)
+			e.Message = clip(text(m), maxReason)
 		}
 		return e
 	}
