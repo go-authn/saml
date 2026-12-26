@@ -3,11 +3,12 @@
 ## Unreleased
 
 - The length of `SP.Accept`'s error text is bounded, whatever the Response holds:
-  400 characters plus "…", library errors that quote the document included.
-  `errors.Is` and `errors.As` still reach the underlying error. `StatusError`'s
-  `Code`, `Sub` and `Message` are each cut at 200 characters plus "…" when the
-  error is built. Those fields come from the Response envelope and are not
-  authenticated when the Response is unsigned.
+  400 characters plus "…", in valid UTF-8, library errors that quote the
+  document and `StatusError` included. `errors.Is` and `errors.As` still reach
+  the underlying error. `StatusError`'s `Code`, `Sub` and `Message` are each cut at
+  200 characters plus "…" when the error is built, and `Error` now quotes them,
+  so the error stays on one line. Those fields come from the Response envelope
+  and are not authenticated when the Response is unsigned.
 - `Metadata.Skipped` has one line for all of an entity's signing certificates
   that do not parse, instead of one line each: the first reason (cut at 200
   characters) and how many more. Each line repeated the entity ID, so a document

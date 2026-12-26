@@ -5,6 +5,7 @@ package saml
 import (
 	"crypto/x509"
 	"encoding/base64"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -73,6 +74,7 @@ func TestAcceptErrorTextIsBounded(t *testing.T) {
 		{"signature library", envelope("", signatureWith(long, rsaSHA256, dSHA256)), "does not verify"},
 		{"XML name", `<1` + long + `/>`, "does not parse"},
 		{"XML declaration", `<?xml version="` + long + `"?><a/>`, "does not parse"},
+		{"invalid bytes in a name", `<1` + strings.Repeat("a\xff", 4<<10) + `/>`, "does not parse"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			sp, p := boundSP()
@@ -84,6 +86,9 @@ func TestAcceptErrorTextIsBounded(t *testing.T) {
 			s := err.Error()
 			if n := utf8.RuneCountInString(s); n != maxErrorText+1 || !strings.HasSuffix(s, "…") {
 				t.Fatalf("error text is %d characters, want %d and an ellipsis: %.120s", n, maxErrorText, s)
+			}
+			if !utf8.ValidString(s) {
+				t.Errorf("error text is not valid UTF-8: %q", s)
 			}
 			if !strings.Contains(s, c.want) {
 				t.Fatalf("refused for another reason: %.120s (want %q)", s, c.want)
@@ -107,5 +112,37 @@ func TestStatusErrorFieldsAreClipped(t *testing.T) {
 		if got != want || !utf8.ValidString(got) {
 			t.Errorf("%s is %d bytes, want the first %d characters and an ellipsis", name, len(got), maxReason)
 		}
+	}
+}
+
+// The whole text of a StatusError is bounded, not only each field: three fields
+// at their longest would be over it.
+func TestStatusErrorTextIsBounded(t *testing.T) {
+	for name, value := range map[string]string{"ASCII": longValue, "not ASCII": strings.Repeat("é€", 4<<10)} {
+		t.Run(name, func(t *testing.T) {
+			sp, p := boundSP()
+			err := post(t, sp, p, statusOf(value))
+			var se *StatusError
+			if !errors.As(err, &se) {
+				t.Fatalf("err is a %T, want a *StatusError", err)
+			}
+			s := err.Error()
+			if n := utf8.RuneCountInString(s); n != maxErrorText+1 || !utf8.ValidString(s) {
+				t.Errorf("error text is %d characters, want %d and an ellipsis", n, maxErrorText)
+			}
+			if !strings.HasPrefix(s, `the identity provider answered "`) || !strings.HasSuffix(s, "…") {
+				t.Errorf("the start or the end of the text is lost: %s", s)
+			}
+		})
+	}
+}
+
+// The status fields are quoted, so the error stays on one line.
+func TestStatusErrorTextIsOneLine(t *testing.T) {
+	sp, p := boundSP()
+	err := post(t, sp, p, statusOf("a&#10;b"))
+	want := `the identity provider answered "a\nb" / "a\nb": "a\nb"`
+	if err == nil || err.Error() != want {
+		t.Errorf("error text is %q, want %q", err, want)
 	}
 }

@@ -33,4 +33,12 @@ func TestBoundText(t *testing.T) {
 	if !errors.Is(err, cause) {
 		t.Error("the cause is no longer reachable")
 	}
+	raw := errors.New("name a\xff")
+	err = boundText(raw)
+	if want := "name a\uFFFD"; err.Error() != want {
+		t.Errorf("error text is %q, want %q", err.Error(), want)
+	}
+	if !errors.Is(err, raw) {
+		t.Error("the cause of an invalid text is no longer reachable")
+	}
 }

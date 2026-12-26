@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -203,19 +204,22 @@ func newID() (string, error) {
 //
 // Its fields come from the Response envelope, so they are not authenticated
 // when the Response is unsigned. Each is cut at 200 characters plus "…".
+//
+// Error quotes each field, so the text is one line, and cuts the whole as
+// Accept cuts its other errors: at most 400 characters plus "…".
 type StatusError struct {
 	Code, Sub, Message string
 }
 
 func (e *StatusError) Error() string {
-	s := "the identity provider answered " + e.Code
+	s := "the identity provider answered " + strconv.Quote(e.Code)
 	if e.Sub != "" {
-		s += " / " + e.Sub
+		s += " / " + strconv.Quote(e.Sub)
 	}
 	if e.Message != "" {
-		s += ": " + e.Message
+		s += ": " + strconv.Quote(e.Message)
 	}
-	return s
+	return clip(s, maxErrorText)
 }
 
 // NoPassive says whether the IdP refused because IsPassive was set and it
@@ -233,7 +237,7 @@ const maxResponse = 256 << 10
 //
 // Everything that is refused is one error to the caller; the error text is
 // for the server's log, not for the browser. It quotes what the sender wrote,
-// so it is cut at 400 characters plus "…".
+// so it is valid UTF-8, cut at 400 characters plus "…".
 func (sp *SP) Accept(samlResponse string, p Pending) (_ *Assertion, err error) {
 	// One cut for every refusal below, rather than one at each place that
 	// quotes the document.
