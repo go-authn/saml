@@ -64,6 +64,11 @@ func skippedFor(t *testing.T, certs ...string) string {
 	if len(md.Skipped) == 0 {
 		t.Fatal("nothing was skipped")
 	}
+	for _, line := range md.Skipped {
+		if !utf8.ValidString(line) {
+			t.Errorf("a character is split: %q", line)
+		}
+	}
 	return md.Skipped[0]
 }
 
@@ -105,12 +110,23 @@ func TestSkippedCountsTheOtherReasons(t *testing.T) {
 	}
 }
 
-// TestClipCountsRunes: the cut counts characters, not bytes, and never splits
+// TestSkippedCountsOneOtherReason: with two bad certificates, the second is
+// counted.
+func TestSkippedCountsOneOtherReason(t *testing.T) {
+	got := skippedFor(t, "", "!")
+	const end = " (and 1 more of its signing certificates left out)"
+	if !strings.HasSuffix(got, end) {
+		t.Errorf("got %q, want it to end with %q", got, end)
+	}
+}
+
+// TestClipCountsRunes:the cut counts characters, not bytes, and never splits
 // one. It calls clip itself: the reasons crypto/x509 and encoding/base64 give
 // about a certificate were not found to carry anything beyond ASCII.
 func TestClipCountsRunes(t *testing.T) {
-	// Characters of 2, 3, 4 and 1 bytes.
-	long := []rune(strings.Repeat("é€𝄞x", 100))
+	// Characters of 1, 2, 3 and 4 bytes, repeating every 11 bytes, so that a
+	// cut at byte 200 falls inside the "é".
+	long := []rune(strings.Repeat("xé€𝄞x", 100))
 	for name, n := range map[string]int{"one under": 199, "exactly": 200, "one over": 201, "far over": 400} {
 		t.Run(name, func(t *testing.T) {
 			want := string(long[:n])
