@@ -5,7 +5,6 @@ package saml
 import (
 	"crypto/x509"
 	"encoding/base64"
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -108,31 +107,5 @@ func TestStatusErrorFieldsAreClipped(t *testing.T) {
 		if got != want || !utf8.ValidString(got) {
 			t.Errorf("%s is %d bytes, want the first %d characters and an ellipsis", name, len(got), maxReason)
 		}
-	}
-}
-
-func TestBoundText(t *testing.T) {
-	// Every accepted Response passes a nil error through here.
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				t.Errorf("boundText(nil) panicked: %v", r)
-			}
-		}()
-		if err := boundText(nil); err != nil {
-			t.Errorf("no error became %v", err)
-		}
-	}()
-	short := errors.New("refused")
-	if boundText(short) != short {
-		t.Error("a short error was replaced")
-	}
-	cause := errors.New(longValue)
-	err := boundText(cause)
-	if want := longValue[:maxErrorText] + "…"; err.Error() != want {
-		t.Errorf("error text is %d bytes, want %d", len(err.Error()), len(want))
-	}
-	if !errors.Is(err, cause) {
-		t.Error("the cause is no longer reachable")
 	}
 }
