@@ -11,16 +11,16 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
-	"strings"
 	"testing"
 
 	"github.com/beevik/etree"
 )
 
-// uriConstants is the value of every constant string expression in the
-// package's own code that starts with "http", such as a literal, a named
-// constant, or a namespace and a suffix.
-func uriConstants(t *testing.T) []string {
+// stringConstants is the value of every constant string expression in the
+// package's own code, whatever its scheme: a literal, a named constant, a
+// namespace and a suffix, or the constant initializer of a package variable. A
+// string built at run time, from a variable or by a call, is not seen.
+func stringConstants(t *testing.T) []string {
 	t.Helper()
 	pkg, err := build.ImportDir(".", 0)
 	if err != nil {
@@ -40,23 +40,22 @@ func uriConstants(t *testing.T) []string {
 	if _, err := conf.Check("saml", fset, files, info); err != nil {
 		t.Fatal(err)
 	}
-	var uris []string
+	var values []string
 	for _, tv := range info.Types {
 		if tv.Value != nil && tv.Value.Kind() == constant.String {
-			if s := constant.StringVal(tv.Value); strings.HasPrefix(s, "http") {
-				uris = append(uris, s)
-			}
+			values = append(values, constant.StringVal(tv.Value))
 		}
 	}
-	return uris
+	return values
 }
 
 const unknownTransport = "http://example.org/no-such-transport"
 
 // keyAlgorithms is every way XML Encryption 1.1 gives to carry a key in an
 // EncryptedKey: Key Transport (section 5.5) and Symmetric Key Wrap (section
-// 5.7), and a control URI that names nothing. They are written in full, so that
-// these are probed whatever the sources say; uriConstants adds what the sources
+// 5.7), the AES key wrap with padding identifiers it reserves (appendix A.1),
+// and a control URI that names nothing. They are written in full, so that these
+// are probed whatever the sources say; stringConstants adds what the sources
 // name beyond them.
 var keyAlgorithms = []string{
 	"http://www.w3.org/2001/04/xmlenc#rsa-1_5",
@@ -66,6 +65,9 @@ var keyAlgorithms = []string{
 	"http://www.w3.org/2001/04/xmlenc#kw-aes192",
 	"http://www.w3.org/2001/04/xmlenc#kw-aes256",
 	"http://www.w3.org/2001/04/xmlenc#kw-tripledes",
+	"http://www.w3.org/2009/xmlenc11#kw-aes-128-pad",
+	"http://www.w3.org/2009/xmlenc11#kw-aes-192-pad",
+	"http://www.w3.org/2009/xmlenc11#kw-aes-256-pad",
 	unknownTransport,
 }
 
@@ -82,7 +84,7 @@ func TestKeyTransportListsAgree(t *testing.T) {
 		t.Fatal(err)
 	}
 	candidates := map[string]bool{}
-	for _, a := range append(uriConstants(t), keyAlgorithms...) {
+	for _, a := range append(stringConstants(t), keyAlgorithms...) {
 		candidates[a] = true
 	}
 
