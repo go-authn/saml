@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Behaviour change: a `file://` source has to be a regular file, or a link to
+  one. A pipe with no writer blocked `Refresh` for ever, whatever its context,
+  and every later call behind it; a device was read up to `MaxSize`.
+- A `Federation.MaxSize` of `math.MaxInt64` read nothing: the limit wrapped.
+- Documented: the element and token bounds cap a document shaped like eduGAIN's
+  at about 350 MB, so raising `MaxSize` past that has no effect.
+
+## v0.10.12
+
 - Behaviour change: metadata may hold at most 2,000,000 elements and
   8,000,000 tokens, about 3.6 and 3.8 times eduGAIN's aggregate of
   2026-12-27 (552,697 elements, 2,092,893 tokens, 96,899,729 bytes). Until

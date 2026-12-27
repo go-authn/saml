@@ -61,6 +61,8 @@ faces the federation. The other half is an OpenID Connect provider.
 | an assertion **already used** | a bearer assertion is whoever holds it; the replay cache keeps its ID until it expires |
 | a **condition** it does not understand | saml-core 2.5.1: that makes the assertion Indeterminate, not valid |
 | MFA asked for, **password** returned | an IdP may ignore `RequestedAuthnContext`; a caller that asked for a second factor must not be told it got one |
+| metadata of more than **2,000,000 elements** or **8,000,000 tokens**, or larger than `Federation.MaxSize` (256 MB) | it is read before its signature is checked. An aggregate shaped like eduGAIN's reaches the element bound at about 350 MB and the token bound at about 370 MB, so raising `MaxSize` past that has no effect |
+| a `file://` source that is **not a regular file** | opening a pipe nobody writes to waits for ever, and a device such as `/dev/zero` never ends |
 | an IdP whose **entity ID is longer than 1024 characters** (v0.10.2) | the metadata schema caps `entityIDType` there; that one IdP is left out and named in `Metadata.Skipped`, the others stay. An entity ID is a key every consumer indexes, so its length is a cost paid downstream |
 | a **regular-expression scope** | the Subject Identifier profile says implementations MAY reject them, and not one IdP in RENATER uses one |
 
