@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -49,7 +50,13 @@ type Federation struct {
 	// nil: eduGAIN's aggregate is over 50 MB.
 	Client *http.Client
 
-	// MaxSize bounds a download, and a file:// copy. 256 MB by default.
+	// MaxSize bounds a download, and a file:// copy, which has to be a
+	// regular file. 256 MB by default.
+	//
+	// A document is also bounded by what it holds, 2,000,000 elements and
+	// 8,000,000 tokens, whatever MaxSize says. An aggregate shaped like
+	// eduGAIN's reaches the first at about 350 MB and the second at about
+	// 370 MB, so raising MaxSize past that has no effect on one.
 	MaxSize int64
 
 	// MaxValidity is the longest validUntil a document may carry, from now:
@@ -157,10 +164,21 @@ func (f *Federation) Refresh(ctx context.Context) error {
 }
 
 // readFile reads a file:// copy, bounded as a download is. It counts what it
-// reads rather than asking the file its size, which a pipe or a device does
-// not have.
+// reads rather than asking the file its size, which may change under it.
+//
+// Only a regular file, or a link to one, is read. Opening a pipe nobody writes
+// to waits for ever, deaf to any context, and every later Refresh would queue
+// behind it; a device such as /dev/zero never ends.
 func (f *Federation) readFile(path string) ([]byte, error) {
-	file, err := os.Open(path)
+	// Looked at first, so that a device is not even opened.
+	info, err := os.Stat(path)
+	if err == nil && !info.Mode().IsRegular() {
+		err = f.notRegular()
+	}
+	if err != nil {
+		return nil, err
+	}
+	file, err := f.openRegular(path)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +187,7 @@ func (f *Federation) readFile(path string) ([]byte, error) {
 	if max == 0 {
 		max = 256 << 20
 	}
-	data, err := io.ReadAll(io.LimitReader(file, max+1))
+	data, err := io.ReadAll(io.LimitReader(file, oneOver(max)))
 	if err != nil {
 		return nil, err
 	}
@@ -177,6 +195,38 @@ func (f *Federation) readFile(path string) ([]byte, error) {
 		return nil, fmt.Errorf("%s: larger than %d bytes", f.URL, max)
 	}
 	return data, nil
+}
+
+// openRegular opens path and checks what was opened, which may not be what was
+// there a moment before. openNonBlock keeps the open of a pipe from waiting for
+// a writer; it changes nothing for a regular file.
+func (f *Federation) openRegular(path string) (*os.File, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|openNonBlock, 0)
+	if err != nil {
+		return nil, err
+	}
+	info, err := file.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = f.notRegular()
+	}
+	if err != nil {
+		file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+func (f *Federation) notRegular() error {
+	return fmt.Errorf("%s: not a regular file", f.URL)
+}
+
+// oneOver is how much to read to tell that a source is larger than max: one
+// byte more, where there is one more to count.
+func oneOver(max int64) int64 {
+	if max == math.MaxInt64 {
+		return max
+	}
+	return max + 1
 }
 
 // fetch downloads the metadata and its ETag, returning nil data when the
@@ -210,7 +260,7 @@ func (f *Federation) fetch(ctx context.Context) ([]byte, string, error) {
 	if max == 0 {
 		max = 256 << 20
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, oneOver(max)))
 	if err != nil {
 		return nil, "", err
 	}

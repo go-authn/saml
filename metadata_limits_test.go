@@ -6,8 +6,12 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"math"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -25,12 +29,19 @@ const (
 // check, which makes 4 KiB per token.
 func TestMetadataBombRefused(t *testing.T) {
 	_, cert := renater(t)
+	// The sizes are written out, not taken from metadataLimits, so that a
+	// bound that moves or goes is seen here. Each is one over.
 	for name, c := range map[string]struct{ doc, want string }{
-		"elements": {"<r>" + strings.Repeat("<a/>", metadataLimits.elements) + "</r>", "more than 2000000 elements"},
-		"tokens":   {"<r>" + strings.Repeat("<!---->", metadataLimits.tokens-1) + "</r>", "more than 8000000 tokens"},
+		"elements": {"<r>" + strings.Repeat("<a/>", 2_000_000) + "</r>", "more than 2000000 elements"},
+		"tokens":   {"<r>" + strings.Repeat("<!---->", 7_999_999) + "</r>", "more than 8000000 tokens"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			doc := []byte(c.doc)
+			// First the count alone: without its bound, what comes after it
+			// would spend tens of gigabytes before the test could say so.
+			if err := metadataLimits.check(doc); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("counted: %v, want %q", err, c.want)
+			}
 			// The pass that counts allocates for each token it reads, and
 			// nothing it keeps.
 			hostile(t, 2<<30, func() error {
@@ -53,7 +64,7 @@ func TestMetadataLimitsAccept(t *testing.T) {
 	}
 	for name, c := range map[string]struct{ elements, tokens int }{
 		"eduGAIN":     {eduGAINElements, eduGAINTokens},
-		"both bounds": {metadataLimits.elements, metadataLimits.tokens},
+		"both bounds": {2_000_000, 8_000_000},
 	} {
 		if err := metadataLimits.check(doc(c.elements, c.tokens)); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -95,11 +106,21 @@ func TestFederationSourceErrors(t *testing.T) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a missing file: %v", err)
 	}
-	// A directory opens, and fails when read.
+	// And one that goes between the look and the open.
+	if _, err := (&Federation{}).openRegular(filepath.Join(dir, "absent.xml")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a file gone before the open: %v", err)
+	}
 	err = (&Federation{URL: fileURL(dir), Cert: cert}).Refresh(ctx)
-	var pe *fs.PathError
-	if !errors.As(err, &pe) || pe.Op != "read" {
+	if err == nil || !strings.Contains(err.Error(), "not a regular file") {
 		t.Errorf("a directory: %v", err)
+	}
+	// A regular file that opens, and fails when read.
+	if runtime.GOOS == "linux" {
+		err = (&Federation{URL: "file:///proc/self/mem", Cert: cert}).Refresh(ctx)
+		var pe *fs.PathError
+		if !errors.As(err, &pe) || pe.Op != "read" {
+			t.Errorf("a file that cannot be read: %v", err)
+		}
 	}
 	err = (&Federation{URL: "ftp://x/y", Cert: cert}).Refresh(ctx)
 	if err == nil || !strings.Contains(err.Error(), `scheme "ftp"`) {
@@ -126,5 +147,26 @@ func TestFederationFileSize(t *testing.T) {
 	}
 	if f.Metadata() != nil {
 		t.Fatal("an oversized file was kept")
+	}
+}
+
+// The largest MaxSize there is reads the whole source: one byte more than it
+// would wrap to a negative limit, and read nothing.
+func TestFederationLargestMaxSize(t *testing.T) {
+	data, cert := renater(t)
+	p := filepath.Join(t.TempDir(), "md.xml")
+	if err := os.WriteFile(p, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write(data)
+	}))
+	defer srv.Close()
+	now := func() time.Time { return at(renaterNow) }
+	for name, url := range map[string]string{"file": fileURL(p), "download": srv.URL} {
+		f := &Federation{URL: url, Cert: cert, MaxSize: math.MaxInt64, Now: now}
+		if err := f.Refresh(context.Background()); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }
