@@ -349,6 +349,9 @@ func issuer(el *etree.Element, idp *IdP, required bool) error {
 		}
 		return nil
 	}
+	if err := simple(iss); err != nil {
+		return err
+	}
 	if f := iss.SelectAttrValue("Format", formatEntity); f != formatEntity {
 		return fmt.Errorf("issuer format %q", f)
 	}
@@ -375,6 +378,11 @@ func status(resp *etree.Element) error {
 	m, err := optional(st, nsProtocol, "StatusMessage")
 	if err != nil {
 		return err
+	}
+	if m != nil {
+		if err := simple(m); err != nil {
+			return err
+		}
 	}
 	if v := code.SelectAttrValue("Value", ""); v != statusSuccess {
 		e := &StatusError{Code: clip(v, maxReason)}
@@ -414,6 +422,9 @@ func (sp *SP) assertion(a *etree.Element, idp *IdP, p Pending, now time.Time) (*
 	if n, err := optional(subj, nsAssertion, "NameID"); err != nil {
 		return nil, err
 	} else if n != nil {
+		if err := simple(n); err != nil {
+			return nil, err
+		}
 		out.NameID = nameID(n)
 		// ⛔ A persistent NameID is unscoped: only its NameQualifier says
 		// whose it is, and the IdP writes that itself. One naming another IdP
@@ -490,6 +501,9 @@ func (sp *SP) assertion(a *etree.Element, idp *IdP, p Pending, now time.Time) (*
 			// one has to name this SP.
 			found := false
 			for _, au := range children(c, nsAssertion, "Audience") {
+				if err := simple(au); err != nil {
+					return nil, err
+				}
 				if text(au) == sp.EntityID {
 					found = true
 				}
@@ -547,6 +561,9 @@ func (sp *SP) assertion(a *etree.Element, idp *IdP, p Pending, now time.Time) (*
 			return nil, err
 		}
 		if ref != nil {
+			if err := simple(ref); err != nil {
+				return nil, err
+			}
 			out.AuthnContext = text(ref)
 		}
 	}
@@ -567,6 +584,9 @@ func (sp *SP) assertion(a *etree.Element, idp *IdP, p Pending, now time.Time) (*
 					return nil, err
 				}
 				if n != nil {
+					if err := simple(n); err != nil {
+						return nil, err
+					}
 					// eduPersonTargetedID's value is a NameID, written the
 					// way Shibboleth writes it: IdP!SP!value.
 					id := nameID(n)

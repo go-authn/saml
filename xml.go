@@ -135,7 +135,33 @@ func descendants(el *etree.Element, ns, tag string) []*etree.Element {
 	return out
 }
 
-func text(el *etree.Element) string { return strings.TrimSpace(el.Text()) }
+// errElementInText is the refusal of an element of a simple type, which holds
+// character data only, that has a child element.
+var errElementInText = errors.New("an element inside a value that is text only")
+
+// simple refuses el, an element of a simple type, when it has a child element.
+func simple(el *etree.Element) error {
+	if len(el.ChildElements()) > 0 {
+		return fmt.Errorf("<%s>: %w", el.Tag, errElementInText)
+	}
+	return nil
+}
+
+// text is the whole character data of el, trimmed: comments and processing
+// instructions do not end it. An element with a child element has no text
+// here, rather than the part written before that child.
+func text(el *etree.Element) string {
+	if len(el.ChildElements()) > 0 {
+		return ""
+	}
+	var b strings.Builder
+	for _, t := range el.Child {
+		if cd, ok := t.(*etree.CharData); ok {
+			b.WriteString(cd.Data)
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
 
 // detach copies el out of its document, carrying along the namespace
 // declarations it inherited: an Assertion inside a Response usually writes
