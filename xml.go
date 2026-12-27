@@ -357,15 +357,24 @@ func algorithms(sig *etree.Element) error {
 // Real documents are far inside these: eduGAIN's aggregate (94 MB, 548,000
 // elements) nests 7 deep, with at most 24 namespace prefixes in scope and
 // 27 attributes on an element; RENATER's, 7, 15 and 19.
+//
+// The round-trip validator's writer is made for EVERY token, not only for
+// elements: comments, processing instructions and CDATA sections cost the
+// same, so bounding elements alone left 256 KiB of them costing hundreds of
+// megabytes. A token is a start tag, an end tag, a run of text, a CDATA
+// section, a comment, a processing instruction or a directive. A Response of
+// 4000 elements laid out one tag to a line is about 16,000 of them; 20,000
+// leaves 4000 more for comments and the like.
 type limits struct {
 	inScopeNamespaces int // namespace declarations in scope at any element
 	attributes        int // on one element
 	depth             int
 	elements          int // in the document; 0 for no limit (metadata, bounded by its size)
+	tokens            int // of any kind in the document; 0 for no limit, likewise
 }
 
 var (
-	responseLimits = limits{inScopeNamespaces: 64, attributes: 64, depth: 32, elements: 4000}
+	responseLimits = limits{inScopeNamespaces: 64, attributes: 64, depth: 32, elements: 4000, tokens: 20000}
 	metadataLimits = limits{inScopeNamespaces: 64, attributes: 64, depth: 32}
 )
 
@@ -373,7 +382,7 @@ var (
 func (lim limits) check(data []byte) error {
 	d := xml.NewDecoder(bytes.NewReader(data))
 	var decls []int // per open element
-	inScope, elements := 0, 0
+	inScope, elements, tokens := 0, 0, 0
 	for {
 		t, err := d.RawToken()
 		if err == io.EOF {
@@ -381,6 +390,10 @@ func (lim limits) check(data []byte) error {
 		}
 		if err != nil {
 			return fmt.Errorf("the document does not parse: %w", err)
+		}
+		tokens++
+		if lim.tokens > 0 && tokens > lim.tokens {
+			return fmt.Errorf("more than %d tokens", lim.tokens)
 		}
 		switch t := t.(type) {
 		case xml.StartElement:
