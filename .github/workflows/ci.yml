@@ -129,7 +129,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [FuzzAccept, FuzzParseMetadata, FuzzDecrypt, FuzzLimits]
+        target: [FuzzAccept, FuzzParseMetadata, FuzzDecrypt, FuzzLimits, FuzzOneLine]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

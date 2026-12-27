@@ -16,6 +16,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/beevik/etree"
 
@@ -360,6 +362,28 @@ func FuzzLimits(f *testing.F) {
 			if depth > lim.depth || (lim.elements > 0 && n > lim.elements) {
 				t.Fatalf("accepted depth %d, %d elements", depth, n)
 			}
+		}
+	})
+}
+
+// FuzzOneLine holds what oneLine promises of any text, valid UTF-8 or not: the
+// result is valid UTF-8, has no control character, format character or end of
+// line, and a second pass changes nothing.
+func FuzzOneLine(f *testing.F) {
+	f.Fuzz(func(t *testing.T, s string) {
+		out := oneLine(s)
+		if !utf8.ValidString(out) {
+			t.Fatalf("oneLine(%q) = %q is not valid UTF-8", s, out)
+		}
+		for _, r := range out {
+			// C0 (with \n and \r), DEL and C1, written as ranges so as not
+			// to ask what oneLine asks.
+			if r <= 0x1f || r >= 0x7f && r <= 0x9f || r == '\u2028' || r == '\u2029' || unicode.Is(unicode.Cf, r) {
+				t.Fatalf("oneLine(%q) keeps %U", s, r)
+			}
+		}
+		if again := oneLine(out); again != out {
+			t.Fatalf("oneLine is not idempotent on %q: %q, then %q", s, out, again)
 		}
 	})
 }
