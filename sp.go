@@ -532,8 +532,16 @@ func (sp *SP) assertion(a *etree.Element, idp *IdP, p Pending, now time.Time) (*
 			return nil, errors.New("the IdP session behind this assertion has ended")
 		}
 	}
-	if ac, _ := optional(as, nsAssertion, "AuthnContext"); ac != nil {
-		if ref, _ := optional(ac, nsAssertion, "AuthnContextClassRef"); ref != nil {
+	ac, err := optional(as, nsAssertion, "AuthnContext")
+	if err != nil {
+		return nil, err
+	}
+	if ac != nil {
+		ref, err := optional(ac, nsAssertion, "AuthnContextClassRef")
+		if err != nil {
+			return nil, err
+		}
+		if ref != nil {
 			out.AuthnContext = text(ref)
 		}
 	}
@@ -547,7 +555,13 @@ func (sp *SP) assertion(a *etree.Element, idp *IdP, p Pending, now time.Time) (*
 			name := at.SelectAttrValue("Name", "")
 			for _, v := range children(at, nsAssertion, "AttributeValue") {
 				val := text(v)
-				if n, _ := optional(v, nsAssertion, "NameID"); n != nil {
+				// The schema lets a value hold anything; this package reads
+				// one string from it, so it does not choose between two.
+				n, err := optional(v, nsAssertion, "NameID")
+				if err != nil {
+					return nil, err
+				}
+				if n != nil {
 					// eduPersonTargetedID's value is a NameID, written the
 					// way Shibboleth writes it: IdP!SP!value.
 					id := nameID(n)

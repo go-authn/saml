@@ -100,7 +100,11 @@ func (sp *SP) decrypt(ea *etree.Element, authenticated bool) (*etree.Element, er
 	// The key may be inside EncryptedData's KeyInfo or beside it in the
 	// EncryptedAssertion; both are in use.
 	var eks []*etree.Element
-	if ki, _ := optional(ed, nsDSig, "KeyInfo"); ki != nil {
+	ki, err := optional(ed, nsDSig, "KeyInfo")
+	if err != nil {
+		return nil, err
+	}
+	if ki != nil {
 		eks = append(eks, children(ki, nsXEnc, "EncryptedKey")...)
 	}
 	eks = append(eks, children(ea, nsXEnc, "EncryptedKey")...)
@@ -123,7 +127,14 @@ func (sp *SP) decrypt(ea *etree.Element, authenticated bool) (*etree.Element, er
 			return nil, fmt.Errorf("more than %d keys for this SP in the encrypted assertion", maxKeyUnwraps)
 		}
 		tried++
-		if k, err := sp.unwrap(ek); err == nil && len(k) == alg.key {
+		k, err := sp.unwrap(ek)
+		// A key that does not open leaves the next one to try; a key that
+		// says something twice refuses the response.
+		var rep repeated
+		if errors.As(err, &rep) {
+			return nil, rep.error
+		}
+		if err == nil && len(k) == alg.key {
 			key = k
 			break
 		}
@@ -165,6 +176,9 @@ func (sp *SP) decrypt(ea *etree.Element, authenticated bool) (*etree.Element, er
 	return root, nil
 }
 
+// repeated marks the error of an element that unwrap found twice.
+type repeated struct{ error }
+
 // unwrap decrypts one EncryptedKey with RSA-OAEP.
 func (sp *SP) unwrap(ek *etree.Element) ([]byte, error) {
 	keyUnwraps.Add(1)
@@ -180,7 +194,11 @@ func (sp *SP) unwrap(ek *etree.Element) ([]byte, error) {
 			return nil, errors.New("rsa-oaep-mgf1p with an MGF element")
 		}
 	case oaep11:
-		if m, _ := optional(em, nsXEnc11, "MGF"); m != nil {
+		m, err := optional(em, nsXEnc11, "MGF")
+		if err != nil {
+			return nil, repeated{err}
+		}
+		if m != nil {
 			h, ok := mgfDigests[m.SelectAttrValue("Algorithm", "")]
 			if !ok {
 				return nil, fmt.Errorf("mask generation %q is not accepted", m.SelectAttrValue("Algorithm", ""))
@@ -190,14 +208,22 @@ func (sp *SP) unwrap(ek *etree.Element) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("key transport %q is not accepted", a)
 	}
-	if dm, _ := optional(em, nsDSig, "DigestMethod"); dm != nil {
+	dm, err := optional(em, nsDSig, "DigestMethod")
+	if err != nil {
+		return nil, repeated{err}
+	}
+	if dm != nil {
 		h, ok := oaepDigests[dm.SelectAttrValue("Algorithm", "")]
 		if !ok {
 			return nil, fmt.Errorf("OAEP digest %q is not accepted", dm.SelectAttrValue("Algorithm", ""))
 		}
 		opts.Hash = h
 	}
-	if p, _ := optional(em, nsXEnc, "OAEPparams"); p != nil {
+	p, err := optional(em, nsXEnc, "OAEPparams")
+	if err != nil {
+		return nil, repeated{err}
+	}
+	if p != nil {
 		if opts.Label, err = base64.StdEncoding.DecodeString(strings.Join(strings.Fields(p.Text()), "")); err != nil {
 			return nil, err
 		}

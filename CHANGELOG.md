@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `SP.Accept` refuses a Response that holds two of an element it reads at most
+  once, and the error names it: `AuthnContext`, `AuthnContextClassRef`, a
+  `NameID` in an `AttributeValue`, and in the encryption envelope `KeyInfo` of
+  `EncryptedData` and `MGF`, `DigestMethod` and `OAEPparams` of an
+  `EncryptedKey` that is tried. Until now both were ignored, as if absent.
+
+## v0.10.5
+
 - `SP.Accept` refuses a Response whose `Status` holds more than one nested
   `StatusCode`, or more than one `StatusMessage`, under any top-level code. The
   schema allows one of each (SAML 2.0 Core, sections 3.2.2.1 and 3.2.2.2). Until
