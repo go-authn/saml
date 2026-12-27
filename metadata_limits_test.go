@@ -106,6 +106,10 @@ func TestFederationSourceErrors(t *testing.T) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a missing file: %v", err)
 	}
+	// And one that goes between the look and the open.
+	if _, err := (&Federation{}).openRegular(filepath.Join(dir, "absent.xml")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a file gone before the open: %v", err)
+	}
 	err = (&Federation{URL: fileURL(dir), Cert: cert}).Refresh(ctx)
 	if err == nil || !strings.Contains(err.Error(), "not a regular file") {
 		t.Errorf("a directory: %v", err)
