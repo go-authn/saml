@@ -182,6 +182,20 @@ type repeated struct{ error }
 // unwrap decrypts one EncryptedKey with RSA-OAEP.
 func (sp *SP) unwrap(ek *etree.Element) ([]byte, error) {
 	keyUnwraps.Add(1)
+	// The calls below that need exactly one of these say the same of a key
+	// that has none and of one that has two, so two are looked for first.
+	if _, err := optional(ek, nsXEnc, "EncryptionMethod"); err != nil {
+		return nil, repeated{err}
+	}
+	cd, err := optional(ek, nsXEnc, "CipherData")
+	if err != nil {
+		return nil, repeated{err}
+	}
+	if cd != nil {
+		if _, err := optional(cd, nsXEnc, "CipherValue"); err != nil {
+			return nil, repeated{err}
+		}
+	}
 	em, err := child(ek, nsXEnc, "EncryptionMethod")
 	if err != nil {
 		return nil, err

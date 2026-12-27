@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## Unreleased (v0.10.7)
+
+- `SP.Accept` refuses a Response whose `EncryptedKey`, among those it tries,
+  holds two `EncryptionMethod`, two `CipherData`, or a `CipherData` with two
+  `CipherValue`, and the error names the element (XML Encryption 1.1, sections
+  3.1 and 3.5.1). Until now such a key was skipped, and the error said that no
+  key opens.
+
+## v0.10.6
 
 - `SP.Accept` refuses a Response that holds two of an element it reads at most
   once, and the error names it: `AuthnContext`, `AuthnContextClassRef`, a
