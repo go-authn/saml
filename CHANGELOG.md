@@ -6,7 +6,8 @@
   once, and the error names it: `AuthnContext`, `AuthnContextClassRef`, a
   `NameID` in an `AttributeValue`, and in the encryption envelope `KeyInfo` of
   `EncryptedData` and `MGF`, `DigestMethod` and `OAEPparams` of an
-  `EncryptedKey` that is tried. Until now both were ignored, as if absent.
+  `EncryptedKey` that is tried. Until now six of these seven were accepted and
+  read as absent; a repeated `KeyInfo` already failed, with another error.
 
 ## v0.10.5
 

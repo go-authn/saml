@@ -79,6 +79,10 @@ func TestRepeatedEncryptionElement(t *testing.T) {
 		{"two MGF", "2 <MGF> in <EncryptionMethod>", oaep11With(mgf + mgf)},
 		{"two DigestMethod", "2 <DigestMethod> in <EncryptionMethod>", insert(method, digest, false)},
 		{"two OAEPparams", "2 <OAEPparams> in <EncryptionMethod>", insert(method, params+params, false)},
+		// The key would open: only the name of its transport is wrong.
+		{"an unaccepted key transport", "no key in the encrypted assertion opens", func(s string) string {
+			return strings.Replace(s, "xmlenc#rsa-oaep-mgf1p", "xmlenc#rsa-1_5", 1)
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := newWorld(t)
