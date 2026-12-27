@@ -367,12 +367,21 @@ func status(resp *etree.Element) error {
 	if err != nil {
 		return err
 	}
+	// Read before the verdict: a second one is malformed whatever the code says.
+	sub, err := optional(code, nsProtocol, "StatusCode")
+	if err != nil {
+		return err
+	}
+	m, err := optional(st, nsProtocol, "StatusMessage")
+	if err != nil {
+		return err
+	}
 	if v := code.SelectAttrValue("Value", ""); v != statusSuccess {
 		e := &StatusError{Code: clip(v, maxReason)}
-		if sub, _ := optional(code, nsProtocol, "StatusCode"); sub != nil {
+		if sub != nil {
 			e.Sub = clip(sub.SelectAttrValue("Value", ""), maxReason)
 		}
-		if m, _ := optional(st, nsProtocol, "StatusMessage"); m != nil {
+		if m != nil {
 			e.Message = clip(text(m), maxReason)
 		}
 		return e
