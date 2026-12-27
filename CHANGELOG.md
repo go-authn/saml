@@ -2,15 +2,28 @@
 
 ## Unreleased
 
-- The text of an error of `SP.Accept` no longer carries Unicode format
-  characters (category Cf), such as the bidirectional controls of UAX #9 or a
-  zero width space: each becomes U+FFFD, as control characters already did.
+- Behaviour change: a Response, and the plaintext of an `EncryptedAssertion`,
+  may hold at most 20,000 tokens: tags, runs of text, CDATA sections,
+  comments, processing instructions and directives. Until now only elements
+  were counted, and the others cost as much to read. Metadata has no such
+  limit.
+
+## v0.10.10
+
 - Behaviour change: an `Issuer`, `NameID`, `Audience`, `AuthnContextClassRef`
   or `StatusMessage` with a child element refuses the Response: the schema
   gives them text only. In an `AttributeValue` or a metadata value, a child
   element now leaves the value out, instead of the text before it being read.
-- A processing instruction inside a value no longer ends it: the text on both
-  sides is read, as around a comment.
+- A processing instruction inside such a value no longer ends it: the text on
+  both sides is read, as around a comment. The three base64 values read apart
+  from these (`OAEPparams`, `CipherValue`, `X509Certificate`) still stop at
+  one, and a value cut short that way is refused.
+
+## v0.10.9
+
+- The text of an error of `SP.Accept` no longer carries Unicode format
+  characters (category Cf), such as the bidirectional controls of UAX #9 or a
+  zero width space: each becomes U+FFFD, as control characters already did.
 
 ## v0.10.8
 

@@ -75,6 +75,24 @@ func TestHostileInputsAreRefusedCheaply(t *testing.T) {
 		hostile(t, 4<<20, accept(`<samlp:Response xmlns:samlp="`+nsProtocol+`">`+strings.Repeat("<a/>", 60000)+`</samlp:Response>`))
 	})
 
+	// Tokens that are not elements, about as many as a Response can carry.
+	for name, token := range map[string]string{
+		"comments":                "<!---->",
+		"processing instructions": "<?a?>",
+		"directives":              "<!a>",
+	} {
+		t.Run("nothing but "+name, func(t *testing.T) {
+			refuse := accept(`<samlp:Response xmlns:samlp="` + nsProtocol + `">` + strings.Repeat(token, 180<<10/len(token)) + `</samlp:Response>`)
+			hostile(t, 8<<20, func() error {
+				err := refuse()
+				if err != nil && !strings.HasSuffix(err.Error(), "more than 20000 tokens") {
+					t.Errorf("refused for another reason: %v", err)
+				}
+				return err
+			})
+		})
+	}
+
 	// A CipherValue that fills the response: base64 inside an
 	// EncryptedAssertion inside the cap. No key opens it; it must not cost
 	// more than its own decoding.
