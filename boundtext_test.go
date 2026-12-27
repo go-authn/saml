@@ -55,3 +55,25 @@ func TestBoundTextKeepsOneLine(t *testing.T) {
 		t.Error("the cause is no longer reachable")
 	}
 }
+
+// Every format character (category Cf) is replaced; letters outside ASCII are
+// not.
+func TestBoundTextReplacesFormatCharacters(t *testing.T) {
+	for _, r := range []rune{
+		'\u00ad', '\u200b', '\u200c', '\u200d', '\u202e',
+		'\u2066', '\u2067', '\u2068', '\u2069', '\ufeff', '\U000e0001',
+	} {
+		raw := errors.New("a" + string(r) + "b")
+		err := boundText(raw)
+		if want := "a\uFFFDb"; err.Error() != want {
+			t.Errorf("%U: error text is %q, want %q", r, err.Error(), want)
+		}
+		if !errors.Is(err, raw) {
+			t.Errorf("%U: the cause is no longer reachable", r)
+		}
+	}
+	plain := errors.New("é 漢")
+	if boundText(plain) != plain {
+		t.Errorf("%q was replaced", plain)
+	}
+}

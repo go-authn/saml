@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The text of an error of `SP.Accept` no longer carries Unicode format
+  characters (category Cf), such as the bidirectional controls of UAX #9 or a
+  zero width space: each becomes U+FFFD, as control characters already did.
+
+## v0.10.8
+
 - Behaviour change: `SP.Accept` refuses an assertion that holds more than one
   `AuthnStatement`. SAML 2.0 Core (section 2.7.2) and the Web Browser SSO
   profile (section 4.1.4.2) allow several; exactly one is now accepted. Until

@@ -1,0 +1,2 @@
+go test fuzz v1
+string("a\u00adb\u200bc\u200cd\u200de\u202ef\u2066g\u2067h\u2068i\u2069j\ufeffk\U000e0001l é 漢")
