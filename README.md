@@ -51,6 +51,7 @@ faces the federation. The other half is an OpenID Connect provider.
 | metadata **older** than the copy in use | it is validly signed and not yet expired, and it may be the one carrying a key since revoked, served by whoever stands on the path |
 | nothing signed, or signed with **SHA-1** | saml-profiles 4.1.4.5: over POST the assertion must be signed |
 | **more than one** assertion | the profile allows several; accepting them is how a signed one and an unsigned one arrive together and the wrong one is read (CVE-2022-41912) |
+| **more than one** `AuthnStatement` | the profile allows several; the instant, session and context are taken from one, and another would go unchecked |
 | anything but **what the signature covered** | only the element rebuilt from the digested bytes is read afterwards, never the document as it arrived |
 | a **`schacHomeOrganization` that is not one of the IdP's `shibmd:Scope` values** (exact, case-sensitive; v0.6.0) | dropped, as the SWITCH and SAFIRE attribute pages ask of a relying party: an IdP of one institution could state another's, and a service that filters on it (the gateway's `accept`) would admit it as that institution. **Upgrade:** an IdP whose metadata publishes no Scope for its domain no longer has its `schacHomeOrganization` read; ask its federation to publish it |
 | a **scoped identifier outside the IdP's scopes** | without this any of hundreds of IdPs could say it is `alice@another-university.example`, and everything keyed on eppn would believe it |

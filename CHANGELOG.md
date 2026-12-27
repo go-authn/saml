@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased (v0.10.7)
+## Unreleased
+
+- Behaviour change: `SP.Accept` refuses an assertion that holds more than one
+  `AuthnStatement`. SAML 2.0 Core (section 2.7.2) and the Web Browser SSO
+  profile (section 4.1.4.2) allow several; exactly one is now accepted. Until
+  now the first was read and the others were ignored.
+
+## v0.10.7
 
 - `SP.Accept` refuses a Response whose `EncryptedKey`, among those it tries,
   holds two `EncryptionMethod`, two `CipherData`, or a `CipherData` with two

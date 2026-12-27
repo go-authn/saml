@@ -516,6 +516,11 @@ func (sp *SP) assertion(a *etree.Element, idp *IdP, p Pending, now time.Time) (*
 	if len(stmts) == 0 {
 		return nil, errors.New("the assertion has no AuthnStatement")
 	}
+	// saml-core 2.7.2 and saml-profiles 4.1.4.2 allow several. What is read of
+	// one (instant, session, context) would leave the others unchecked.
+	if len(stmts) > 1 {
+		return nil, errors.New("the assertion has more than one AuthnStatement")
+	}
 	as := stmts[0]
 	if out.AuthnInstant, err = instant(as.SelectAttrValue("AuthnInstant", "")); err != nil {
 		return nil, err

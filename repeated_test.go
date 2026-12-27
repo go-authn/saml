@@ -5,6 +5,7 @@ package saml
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // An element read at most once, found twice, refuses the Response and the
@@ -30,6 +31,42 @@ func TestRepeatedAssertionElement(t *testing.T) {
 			a := defaultAssertion()
 			c.edit(&a)
 			refused(t, w, w.newSP(), a, response{signResponse: true}, c.want)
+		})
+	}
+}
+
+// Exactly one AuthnStatement is accepted, whether or not a second one agrees
+// with the first.
+func TestOneAuthnStatement(t *testing.T) {
+	const class = "urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport"
+	// second closes the statement of the default assertion after class and
+	// opens another one.
+	second := func(instant time.Time, index string) string {
+		return class + `</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>` +
+			`<saml:AuthnStatement AuthnInstant="` + instant.Format(time.RFC3339) + `" SessionIndex="` + index + `">` +
+			`<saml:AuthnContext><saml:AuthnContextClassRef>` + class
+	}
+	const more = "the assertion has more than one AuthnStatement"
+	first := judgeNow.Add(-time.Second)
+	for _, c := range []struct {
+		name, context, want string // want is empty when the Response is accepted
+	}{
+		{"one", class, ""},
+		{"two identical", second(first, "_s1"), more},
+		{"two that differ", second(first.Add(-time.Hour), "_s2"), more},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t)
+			a := defaultAssertion()
+			a.AuthnContext = c.context
+			r := response{signResponse: true}
+			if c.want != "" {
+				refused(t, w, w.newSP(), a, r, c.want)
+				return
+			}
+			if _, err := w.newSP().Accept(w.build(a, r), w.pending); err != nil {
+				t.Fatal(err)
+			}
 		})
 	}
 }
