@@ -152,6 +152,7 @@ type assertion struct {
 	ID, Issuer, Audience, Recipient, InResponseTo string
 	NotOnOrAfter                                  time.Time
 	AuthnContext                                  string
+	NameID                                        string // raw content of the Subject's NameID
 	Attributes                                    map[string][]string
 	Extra                                         string // raw XML appended to Conditions
 	// ConfirmUntil is the NotOnOrAfter of the bearer confirmation, when it is
@@ -166,6 +167,7 @@ func defaultAssertion() assertion {
 		ID:           "_a0123456789",
 		Issuer:       idpEntity,
 		Audience:     spEntity,
+		NameID:       "AAdzZWNyZXQx",
 		Recipient:    acsURL,
 		InResponseTo: "_req0123456789",
 		NotOnOrAfter: judgeNow.Add(5 * time.Minute),
@@ -209,12 +211,12 @@ func (a assertion) xml(signed bool) string {
 	}
 	return fmt.Sprintf(`<saml:Assertion xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="%s" Version="2.0" IssueInstant="%s">`+
 		`<saml:Issuer>%s</saml:Issuer>%s`+
-		`<saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:2.0:nameid-format:transient">AAdzZWNyZXQx</saml:NameID>`+
+		`<saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:2.0:nameid-format:transient">%s</saml:NameID>`+
 		`<saml:SubjectConfirmation Method="urn:oasis:names:tc:SAML:2.0:cm:bearer"><saml:SubjectConfirmationData Recipient="%s" InResponseTo="%s" NotOnOrAfter="%s"/></saml:SubjectConfirmation>%s</saml:Subject>`+
 		`<saml:Conditions NotBefore="%s" NotOnOrAfter="%s"><saml:AudienceRestriction><saml:Audience>%s</saml:Audience></saml:AudienceRestriction>%s</saml:Conditions>`+
 		`<saml:AuthnStatement AuthnInstant="%s" SessionIndex="_s1"><saml:AuthnContext><saml:AuthnContextClassRef>%s</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>`+
 		`<saml:AttributeStatement>%s</saml:AttributeStatement></saml:Assertion>`,
-		a.ID, ts, a.Issuer, sig, a.Recipient, a.InResponseTo, confirmUntil.Format(time.RFC3339), a.MoreConfirmations,
+		a.ID, ts, a.Issuer, sig, a.NameID, a.Recipient, a.InResponseTo, confirmUntil.Format(time.RFC3339), a.MoreConfirmations,
 		ts, a.NotOnOrAfter.Format(time.RFC3339), a.Audience, a.Extra, ts, a.AuthnContext, attrs.String())
 }
 

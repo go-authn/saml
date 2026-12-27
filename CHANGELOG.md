@@ -5,6 +5,12 @@
 - The text of an error of `SP.Accept` no longer carries Unicode format
   characters (category Cf), such as the bidirectional controls of UAX #9 or a
   zero width space: each becomes U+FFFD, as control characters already did.
+- Behaviour change: an `Issuer`, `NameID`, `Audience`, `AuthnContextClassRef`
+  or `StatusMessage` with a child element refuses the Response: the schema
+  gives them text only. In an `AttributeValue` or a metadata value, a child
+  element now leaves the value out, instead of the text before it being read.
+- A processing instruction inside a value no longer ends it: the text on both
+  sides is read, as around a comment.
 
 ## v0.10.8
 
