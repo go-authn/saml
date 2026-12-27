@@ -6,7 +6,8 @@
   holds two `EncryptionMethod`, two `CipherData`, or a `CipherData` with two
   `CipherValue`, and the error names the element (XML Encryption 1.1, sections
   3.1 and 3.5.1). Until now such a key was skipped, and the error said that no
-  key opens.
+  key opens. A key that would not be tried (no `EncryptionMethod`, or an
+  algorithm that is not accepted) is still skipped, whatever it repeats.
 
 ## v0.10.6
 
