@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Behaviour change: metadata may hold at most 2,000,000 elements and
+  8,000,000 tokens, about 3.6 and 3.8 times eduGAIN's aggregate of
+  2026-12-27 (552,697 elements, 2,092,893 tokens, 96,899,729 bytes). Until
+  now only `Federation.MaxSize` bounded it, before the signature was checked.
+- Behaviour change: `Federation.MaxSize` (256 MB by default) now bounds a
+  `file://` source too, which had no size limit.
+
+## v0.10.11
+
 - Behaviour change: a Response, and the plaintext of an `EncryptedAssertion`,
   may hold at most 20,000 tokens: tags, runs of text, CDATA sections,
   comments, processing instructions and directives. Until now only elements
