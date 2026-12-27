@@ -169,8 +169,33 @@ func TestNoPassive(t *testing.T) {
 	_, err := w.newSP().Accept(w.build(defaultAssertion(), response{signResponse: true,
 		status: `<samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Responder"><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:NoPassive"/></samlp:StatusCode><samlp:StatusMessage>no session</samlp:StatusMessage>`}), w.pending)
 	var se *StatusError
-	if !errors.As(err, &se) || !se.NoPassive() || se.Message != "no session" {
+	if !errors.As(err, &se) || !se.NoPassive() || se.Sub != "urn:oasis:names:tc:SAML:2.0:status:NoPassive" || se.Message != "no session" {
 		t.Fatalf("err = %v, want a NoPassive StatusError", err)
+	}
+}
+
+// The schema allows one nested StatusCode and one StatusMessage; a Status with
+// two of either is refused under any top-level code, Success included.
+func TestRepeatedStatusChildren(t *testing.T) {
+	const (
+		responder = "urn:oasis:names:tc:SAML:2.0:status:Responder"
+		success   = "urn:oasis:names:tc:SAML:2.0:status:Success"
+		nested    = `<samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:NoPassive"/>`
+		message   = `<samlp:StatusMessage>no session</samlp:StatusMessage>`
+	)
+	code := func(top, inner string) string {
+		return `<samlp:StatusCode Value="` + top + `">` + inner + `</samlp:StatusCode>`
+	}
+	for _, c := range []struct{ name, status, want string }{
+		{"two nested codes", code(responder, nested+nested), "2 <StatusCode> in <StatusCode>"},
+		{"two nested codes under Success", code(success, nested+nested), "2 <StatusCode> in <StatusCode>"},
+		{"two messages", code(responder, "") + message + message, "2 <StatusMessage> in <Status>"},
+		{"two messages under Success", code(success, "") + message + message, "2 <StatusMessage> in <Status>"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld(t)
+			refused(t, w, w.newSP(), defaultAssertion(), response{signResponse: true, status: c.status}, c.want)
+		})
 	}
 }
 

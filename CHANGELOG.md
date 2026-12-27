@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `SP.Accept` refuses a Response whose `Status` holds more than one nested
+  `StatusCode`, or more than one `StatusMessage`, under any top-level code. The
+  schema allows one of each (SAML 2.0 Core, sections 3.2.2.1 and 3.2.2.2). Until
+  now such a `Success` Response was accepted, and any other one returned a
+  `StatusError` with `Sub` or `Message` left empty.
+
+## v0.10.4
+
 - The length of `SP.Accept`'s error text is bounded, whatever the Response holds:
   400 characters plus "…", on one line of valid UTF-8, library errors that quote
   the document and `StatusError` included: control characters and line
@@ -10,6 +18,9 @@
   200 characters plus "…" when the error is built, and `Error` now quotes them,
   so the error stays on one line. Those fields come from the Response envelope
   and are not authenticated when the Response is unsigned.
+
+## v0.10.3
+
 - `Metadata.Skipped` has one line for all of an entity's signing certificates
   that do not parse, instead of one line each: the first reason (cut at 200
   characters) and how many more. Each line repeated the entity ID, so a document
