@@ -40,11 +40,16 @@ func (e validError) Error() string { return strings.ToValidUTF8(e.err.Error(), "
 
 func (e validError) Unwrap() error { return e.err }
 
-// oneLine replaces with U+FFFD the control characters (C0, DEL and C1) and the
-// Unicode line and paragraph separators of s.
+// oneLine replaces with U+FFFD the control characters (C0, DEL and C1), the
+// Unicode line and paragraph separators and the format characters (category
+// Cf) of s. Among the last are the bidirectional controls of UAX #9, which
+// reorder what is shown, and characters that show nothing.
 func oneLine(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return utf8.RuneError
+		}
+		if unicode.Is(unicode.Cf, r) {
 			return utf8.RuneError
 		}
 		return r
