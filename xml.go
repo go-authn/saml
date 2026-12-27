@@ -365,17 +365,24 @@ func algorithms(sig *etree.Element) error {
 // section, a comment, a processing instruction or a directive. A Response of
 // 4000 elements laid out one tag to a line is about 16,000 of them; 20,000
 // leaves 4000 more for comments and the like.
+//
+// Metadata is read before its signature is verified too, and its size alone
+// (Federation.MaxSize, 256 MB) lets through millions of the smallest tokens.
+// eduGAIN's aggregate on 2026-12-27 is 96,899,729 bytes, 552,697 elements
+// and 2,092,893 tokens (10,829 entities): 2,000,000 elements and 8,000,000
+// tokens are 3.6 and 3.8 times that. An aggregate growing in the same shape
+// reaches 256 MB first, at 2.8 times.
 type limits struct {
 	inScopeNamespaces int // namespace declarations in scope at any element
 	attributes        int // on one element
 	depth             int
-	elements          int // in the document; 0 for no limit (metadata, bounded by its size)
-	tokens            int // of any kind in the document; 0 for no limit, likewise
+	elements          int // in the document; 0 for no limit
+	tokens            int // of any kind in the document; 0 for no limit
 }
 
 var (
 	responseLimits = limits{inScopeNamespaces: 64, attributes: 64, depth: 32, elements: 4000, tokens: 20000}
-	metadataLimits = limits{inScopeNamespaces: 64, attributes: 64, depth: 32}
+	metadataLimits = limits{inScopeNamespaces: 64, attributes: 64, depth: 32, elements: 2_000_000, tokens: 8_000_000}
 )
 
 // check walks data once, token by token, holding no more than the stack.

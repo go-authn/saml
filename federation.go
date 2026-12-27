@@ -49,7 +49,7 @@ type Federation struct {
 	// nil: eduGAIN's aggregate is over 50 MB.
 	Client *http.Client
 
-	// MaxSize bounds a download. 256 MB by default.
+	// MaxSize bounds a download, and a file:// copy. 256 MB by default.
 	MaxSize int64
 
 	// MaxValidity is the longest validUntil a document may carry, from now:
@@ -113,7 +113,7 @@ func (f *Federation) Refresh(ctx context.Context) error {
 	var etag string
 	switch u.Scheme {
 	case "file":
-		if data, err = os.ReadFile(localPath(u)); err != nil {
+		if data, err = f.readFile(localPath(u)); err != nil {
 			return err
 		}
 	case "https", "http":
@@ -154,6 +154,29 @@ func (f *Federation) Refresh(ctx context.Context) error {
 	// server answer 304 to every later refresh, each reported as success.
 	f.etag = etag
 	return nil
+}
+
+// readFile reads a file:// copy, bounded as a download is. It counts what it
+// reads rather than asking the file its size, which a pipe or a device does
+// not have.
+func (f *Federation) readFile(path string) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	max := f.MaxSize
+	if max == 0 {
+		max = 256 << 20
+	}
+	data, err := io.ReadAll(io.LimitReader(file, max+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > max {
+		return nil, fmt.Errorf("%s: larger than %d bytes", f.URL, max)
+	}
+	return data, nil
 }
 
 // fetch downloads the metadata and its ETag, returning nil data when the
