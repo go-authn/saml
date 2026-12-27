@@ -68,10 +68,25 @@ func TestRepeatedEncryptionElement(t *testing.T) {
 			return strings.Replace(s, old, "http://www.w3.org/2009/xmlenc11#rsa-oaep\">"+add, 1)
 		}
 	}
+	// ahead puts a key holding method, and two CipherData, before the real one.
+	ahead := func(method string) func(string) string {
+		return insert(`<xenc:EncryptedKey`, `<xenc:EncryptedKey xmlns:xenc="http://www.w3.org/2001/04/xmlenc#">`+
+			method+`<xenc:CipherData/><xenc:CipherData/></xenc:EncryptedKey>`, true)
+	}
+	const (
+		rsa15    = `<xenc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#rsa-1_5"/>`
+		accepted = `<xenc:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p">`
+		md4      = `<ds:DigestMethod xmlns:ds="http://www.w3.org/2000/09/xmldsig#" Algorithm="urn:example:md4"/>`
+	)
 	for _, c := range []struct {
 		name, want string // want is empty when the Response is accepted
 		tamper     func(string) string
 	}{
+		// A key that would not be tried is skipped, whatever it repeats.
+		{"ahead, an unaccepted transport", "", ahead(rsa15)},
+		{"ahead, no EncryptionMethod", "", ahead("")},
+		{"ahead, two unaccepted EncryptionMethod", "", ahead(rsa15 + rsa15)},
+		{"ahead, an unaccepted digest", "", ahead(accepted + md4 + `</xenc:EncryptionMethod>`)},
 		{"as written", "", nil},
 		{"one MGF", "", oaep11With(mgf)},
 		{"one OAEPparams", "", insert(method, params, false)},
@@ -79,6 +94,14 @@ func TestRepeatedEncryptionElement(t *testing.T) {
 		{"two MGF", "2 <MGF> in <EncryptionMethod>", oaep11With(mgf + mgf)},
 		{"two DigestMethod", "2 <DigestMethod> in <EncryptionMethod>", insert(method, digest, false)},
 		{"two OAEPparams", "2 <OAEPparams> in <EncryptionMethod>", insert(method, params+params, false)},
+		// The EncryptedKey and its CipherData come first in the document.
+		{"two EncryptionMethod in a key", "2 <EncryptionMethod> in <EncryptedKey>", insert(`<xenc:CipherData>`, `<xenc:EncryptionMethod/>`, true)},
+		{"two CipherData in a key", "more than one <CipherData> in <EncryptedKey>, where exactly one is required", insert(`<xenc:CipherData>`, `<xenc:CipherData/>`, true)},
+		{"two CipherValue in a key", "more than one <CipherValue> in <CipherData>, where exactly one is required", insert(`<xenc:CipherData>`, `<xenc:CipherValue/>`, false)},
+		// A key without one is only a key that does not open.
+		{"no CipherData in a key", "no key in the encrypted assertion opens", func(s string) string {
+			return strings.Replace(strings.Replace(s, "<xenc:CipherData>", "<xenc:Other>", 1), "</xenc:CipherData>", "</xenc:Other>", 1)
+		}},
 		// The key would open: only the name of its transport is wrong.
 		{"an unaccepted key transport", "no key in the encrypted assertion opens", func(s string) string {
 			return strings.Replace(s, "xmlenc#rsa-oaep-mgf1p", "xmlenc#rsa-1_5", 1)

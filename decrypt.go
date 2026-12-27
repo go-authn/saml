@@ -182,6 +182,14 @@ type repeated struct{ error }
 // unwrap decrypts one EncryptedKey with RSA-OAEP.
 func (sp *SP) unwrap(ek *etree.Element) ([]byte, error) {
 	keyUnwraps.Add(1)
+	// child below says the same of no EncryptionMethod and of two, so two are
+	// looked for first, in a key that offers a transport this SP accepts. Any
+	// other is only a key that is not tried, whatever it repeats.
+	if offersTransport(ek) {
+		if _, err := optional(ek, nsXEnc, "EncryptionMethod"); err != nil {
+			return nil, repeated{err}
+		}
+	}
 	em, err := child(ek, nsXEnc, "EncryptionMethod")
 	if err != nil {
 		return nil, err
@@ -228,11 +236,42 @@ func (sp *SP) unwrap(ek *etree.Element) ([]byte, error) {
 			return nil, err
 		}
 	}
+	// Looked for last, so that only a key that would be tried can refuse.
+	cd, err := single(ek, nsXEnc, "CipherData")
+	if err != nil {
+		return nil, repeated{err}
+	}
+	if cd != nil {
+		if _, err := single(cd, nsXEnc, "CipherValue"); err != nil {
+			return nil, repeated{err}
+		}
+	}
 	ct, err := cipherValue(ek)
 	if err != nil {
 		return nil, err
 	}
 	return sp.Key.Decrypt(nil, ct, opts)
+}
+
+// offersTransport reports whether one of ek's EncryptionMethod names a key
+// transport that unwrap accepts.
+func offersTransport(ek *etree.Element) bool {
+	for _, em := range children(ek, nsXEnc, "EncryptionMethod") {
+		if a := em.SelectAttrValue("Algorithm", ""); a == oaepMGF1P || a == oaep11 {
+			return true
+		}
+	}
+	return false
+}
+
+// single is optional for an element the schema requires exactly once: its
+// absence is left to the reader of the element.
+func single(el *etree.Element, ns, tag string) (*etree.Element, error) {
+	c, err := optional(el, ns, tag)
+	if err != nil {
+		return nil, fmt.Errorf("more than one <%s> in <%s>, where exactly one is required", tag, el.Tag)
+	}
+	return c, nil
 }
 
 func cipherValue(el *etree.Element) ([]byte, error) {
